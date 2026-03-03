@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0d0f;
+      --surface:   #16161a;
+      --border:    #2a2a32;
+      --accent:    #e8ff47;
+      --text:      #f0f0f0;
+      --muted:     #606070;
+      --danger:    #ff4d6d;
+      --radius:    14px;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    /* ── layout ── */
+    .shell {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100dvh;
+      width: 100dvw;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* ── header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 22px 0 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    header h1 {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── message feed ── */
+    #feed {
+      overflow-y: auto;
+      padding: 32px 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      line-height: 2;
+      opacity: 0;
+      animation: fadeIn 0.6s 0.3s forwards;
+    }
+
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    /* ── message card ── */
+    .msg {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      position: relative;
+      animation: slideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-text {
+      font-size: clamp(22px, 3.5vw, 38px);
+      font-weight: 300;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-meta {
+      margin-top: 12px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .delete-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 16px;
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      opacity: 0;
+    }
+    .msg:hover .delete-btn { opacity: 1; }
+    .delete-btn:hover {
+      color: var(--danger);
+      border-color: var(--danger);
+      background: rgba(255,77,109,0.08);
+    }
+
+    /* ── composer ── */
+    .composer {
+      padding: 16px 0 max(16px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 300;
+      line-height: 1.5;
+      padding: 14px 18px;
+      resize: none;
+      min-height: 52px;
+      max-height: 180px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea::placeholder { color: var(--muted); }
+    textarea:focus { border-color: var(--accent); }
+
+    .send-btn {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .send-btn:hover  { transform: scale(1.06); }
+    .send-btn:active { transform: scale(0.96); }
+    .send-btn:disabled { opacity: 0.3; cursor: default; transform: none; }
+
+    .send-btn svg { width: 20px; height: 20px; }
+
+    /* ── toast ── */
+    #toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding: 10px 20px;
+      border-radius: 40px;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 99;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+  <header>
+    <span class="dot"></span>
+    <h1>say something</h1>
+  </header>
+
+  <div id="feed">
+    <div class="empty-state" id="empty">
+      nothing here yet<br/>type something below ↓
+    </div>
+  </div>
+
+  <div class="composer">
+    <textarea
+      id="input"
+      placeholder="Type your message…"
+      rows="1"
+      maxlength="1000"
+    ></textarea>
+    <button class="send-btn" id="sendBtn" disabled title="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0d0d0f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"></line>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Supabase CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+  // ── init supabase ──
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+  const feed    = document.getElementById('feed');
+  const empty   = document.getElementById('empty');
+  const input   = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const toast   = document.getElementById('toast');
+
+  // ── auto-resize textarea ──
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+    sendBtn.disabled = input.value.trim() === '';
+  });
+
+  // ── send on Enter (Shift+Enter = newline) ──
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!sendBtn.disabled) sendMessage();
+    }
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  // ── load messages ──
+  async function loadMessages() {
+    const { data, error } = await sb
+      .from('messages')
+      .select('*')
+      .order('created_at', { ascending: true });
+
+    if (error) { showToast('error loading messages'); return; }
+    feed.querySelectorAll('.msg').forEach(el => el.remove());
+    data.forEach(renderMessage);
+    scrollToBottom();
+    updateEmpty();
+  }
+
+  // ── render one message ──
+  function renderMessage(msg) {
+    const card = document.createElement('div');
+    card.className = 'msg';
+    card.dataset.id = msg.id;
+
+    const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    card.innerHTML = `
+      <div class="msg-text">${escapeHtml(msg.content)}</div>
+      <div class="msg-meta">${time}</div>
+      <button class="delete-btn" title="Delete">✕</button>
+    `;
+
+    card.querySelector('.delete-btn').addEventListener('click', () => deleteMessage(msg.id, card));
+    feed.appendChild(card);
+  }
+
+  // ── send message ──
+  async function sendMessage() {
+    const content = input.value.trim();
+    if (!content) return;
+
+    sendBtn.disabled = true;
+    const { error } = await sb.from('messages').insert({ content });
+
+    if (error) {
+      showToast('failed to send');
+      sendBtn.disabled = false;
+      return;
+    }
+
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+    await loadMessages();
+    scrollToBottom();
+  }
+
+  // ── delete message ──
+  async function deleteMessage(id, card) {
+    card.style.opacity = '0.4';
+    const { error } = await sb.from('messages').delete().eq('id', id);
+    if (error) {
+      card.style.opacity = '1';
+      showToast('could not delete');
+      return;
+    }
+    card.remove();
+    updateEmpty();
+  }
+
+  // ── real-time subscription ──
+  sb.channel('messages-channel')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+      // only add if not already present (avoid duplicate from own send)
+      if (!feed.querySelector(`[data-id="${payload.new.id}"]`)) {
+        renderMessage(payload.new);
+        scrollToBottom();
+        updateEmpty();
+      }
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, payload => {
+      const el = feed.querySelector(`[data-id="${payload.old.id}"]`);
+      if (el) { el.remove(); updateEmpty(); }
+    })
+    .subscribe();
+
+  function scrollToBottom() {
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function updateEmpty() {
+    empty.style.display = feed.querySelectorAll('.msg').length ? 'none' : 'block';
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── boot ──
+  loadMessages();
+</script>
+</body>
+</html>
